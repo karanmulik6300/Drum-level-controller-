@@ -32,9 +32,14 @@ input[type=range]{accent-color:var(--c)}.big{font-size:21px}.lab{font-size:11px}
 </head>
 <body>
 <div class="app">
-<header class="hero"><div><h1>3-Element Boiler Drum Level Control</h1>
+<header class="hero"><div><h1>3-Element Boiler Drum Level Control — Cascade Simulation</h1>
 <p class="sub">10 TPH cascade control study. Change the steam load and compare how 1-element and 3-element control hold the drum level.<br>Built by Karan Mulik, Mechanical Engineer</p></div>
 <div class="drum" aria-label="Live drum level"><div class="water" id="heroW"></div><b id="heroL">50.0%</b></div></header>
+<div class="sub">
+Generic study model. No values are copied from the supplied HMI screenshots.
+The cascade follows the requested control logic: <b>Master/LIC output becomes the Slave/FIC setpoint input</b>;
+the Slave/FIC output operates the final feedwater valve, and the resulting feedwater flow closes the inner-loop feedback.
+</div>
 
 <div class="grid">
 <div>
@@ -374,7 +379,8 @@ updateCompensation();setInterval(step,100);
 <style>
 #recBtn{position:fixed;right:10px;bottom:10px;z-index:30;background:#4fd8ff;color:#06121d;font-weight:700}
 #rec{display:none}
-body.rec{padding:10px}body.rec .app>:not(.hero):not(#rec){display:none}
+body.rec{padding:10px}body.rec .app>:not(.hero):not(#rec):not(#tabs):not(#tabview):not(.sub){display:none}
+body.rec .app>.sub{margin-bottom:10px}
 body.rec .hero{padding:0 0 8px;margin-bottom:10px;flex-wrap:nowrap}body.rec .hero h1{font-size:24px}body.rec .drum{height:96px;flex:none;width:240px}
 body.rec #rec{display:grid;grid-template-columns:300px minmax(0,1fr);gap:10px}
 #rec .panel{margin:0 0 8px;padding:10px}#rec canvas{height:calc(100dvh - 290px);min-height:240px}
