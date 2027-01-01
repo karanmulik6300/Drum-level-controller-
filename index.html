@@ -1,230 +1,32 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3-Element Drum Level Control - Cascade Study</title>
-<style>
-:root{--bg:#090d12;--p:#111820;--p2:#0c131a;--b:#263542;--t:#dbe6ef;--d:#718397;--c:#49d6e8;--g:#3ddc97;--a:#ffb020;--r:#ff5c5c;--v:#b98af5}
-*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--t);font-family:Arial,sans-serif}.app{max-width:1220px;margin:auto}
-h1{font-size:22px;margin:0 0 5px}.sub{color:var(--d);font-size:13px;line-height:1.5;margin-bottom:15px}
-.panel{background:var(--p);border:1px solid var(--b);border-radius:8px;padding:14px;margin-bottom:14px}.title{font:11px monospace;letter-spacing:.12em;color:var(--d);text-transform:uppercase;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:310px 1fr;gap:14px}@media(max-width:850px){.grid{grid-template-columns:1fr}}
-.row{display:flex;justify-content:space-between;margin:7px 0;font-size:12px}.val{font-family:monospace;font-weight:bold}button{background:var(--p2);border:1px solid var(--b);color:var(--t);border-radius:6px;padding:8px 10px;margin:3px;cursor:pointer}button.active{background:#17434b;color:var(--c);border-color:#28727d}button.warn{color:var(--a)}button.red{color:var(--r)}
-input[type=range]{width:100%}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}}.card{background:var(--p2);border:1px solid var(--b);border-radius:6px;padding:9px}.lab{font-size:9px;color:var(--d)}.big{font:600 17px monospace;margin-top:4px}
-.path{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:7px;align-items:center}.box{background:var(--p2);border:1px solid var(--b);border-radius:7px;padding:10px;text-align:center;font-size:11px}.arrow{color:var(--c);font-size:18px}
-.pidgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:800px){.pidgrid{grid-template-columns:1fr}}.pid{background:var(--p2);border:1px solid var(--b);border-radius:7px;padding:12px}.pid h3{font-size:14px;margin:0 0 10px}.formula{font:11px monospace;color:var(--d);line-height:1.7;border:1px solid var(--b);padding:8px;border-radius:5px;margin-top:8px}
-canvas{width:100%;height:300px;background:var(--p2);border:1px solid var(--b);border-radius:7px}.note{font-size:11px;color:var(--d);line-height:1.5}.status{font:12px monospace;margin-top:8px}.ok{color:var(--g)}.bad{color:var(--r)}
-table{width:100%;border-collapse:collapse;font-size:11px}td,th{padding:6px;border-bottom:1px solid var(--b);text-align:left}th{color:var(--d)}
-</style>
-<style>
-:root{--bg:#0b1622;--p:#13253a;--p2:#0e1d2e;--b:#2a4461;--t:#eef5fb;--d:#93abc4;--c:#4fd8ff}
-body{font-family:"Segoe UI",system-ui,sans-serif}
-.hero{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:3px solid var(--c);padding:6px 0 18px;margin-bottom:18px}
-.hero h1{font-size:clamp(24px,4vw,38px);line-height:1.15;margin:0 0 8px}.hero .sub{margin:0;font-size:14px;max-width:62ch}
-.drum{position:relative;width:300px;max-width:100%;height:120px;border:4px solid #8aa6c1;border-radius:60px;overflow:hidden;background:#09131f}
-.water{position:absolute;left:0;right:0;bottom:0;height:50%;background:#1878b8;border-top:3px solid var(--c);transition:height .2s linear}
-.drum b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000}
-.panel,.pid{border-radius:12px}.title{font:600 14px "Segoe UI",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--t)}
-button{min-height:34px}button:hover{border-color:var(--c)}button.active{background:#4fd8ff;color:#06121d;font-weight:700}
-input[type=range]{accent-color:var(--c)}.big{font-size:21px}.lab{font-size:11px}
-</style>
-</head>
-<body>
-<div class="app">
-<header class="hero"><div><h1>3-Element Boiler Drum Level Control — Cascade Simulation</h1>
-<p class="sub">10 TPH cascade control study. Change the steam load and compare how 1-element and 3-element control hold the drum level.<br>Built by Karan Mulik, Mechanical Engineer</p></div>
-<div class="drum" aria-label="Live drum level"><div class="water" id="heroW"></div><b id="heroL">50.0%</b></div></header>
-<div class="sub">
-Generic study model. No values are copied from the supplied HMI screenshots.
-The cascade follows the requested control logic: <b>Master/LIC output becomes the Slave/FIC setpoint input</b>;
-the Slave/FIC output operates the final feedwater valve, and the resulting feedwater flow closes the inner-loop feedback.
-</div>
-
-<div class="grid">
-<div>
-<div class="panel">
-<div class="title">Drum Level Setpoint</div>
-<div class="row"><span>SP</span><span class="val" id="spv">50.0 %</span></div>
-<input id="sp" type="range" min="30" max="70" step=".5" value="50">
-<button data-sp="40">40%</button><button data-sp="45">45%</button><button data-sp="50">50%</button><button data-sp="55">55%</button><button data-sp="60">60%</button>
-</div>
-
-<div class="panel">
-<div class="title">Steam / Water Compensation — Steam Table</div>
-<div class="row"><span>Steam pressure (bar abs)</span><span class="val" id="steamPVal">10.00 bar</span></div>
-<input id="steamP" type="range" min="0.1" max="100" step=".1" value="10">
-<div class="row"><span>Steam saturation temperature</span><span class="val" id="steamTVal">179.9 °C</span></div>
-<div class="row"><span>Steam density ρs</span><span class="val" id="steamRhoVal">5.159 kg/m³</span></div>
-<hr style="border:0;border-top:1px solid var(--b);margin:12px 0">
-<div class="row"><span>Feedwater pressure (bar abs)</span><span class="val" id="waterPVal">10.00 bar</span></div>
-<input id="waterP" type="range" min="0.1" max="100" step=".1" value="10">
-<div class="row"><span>Water saturation-equivalent temperature</span><span class="val" id="waterTVal">179.9 °C</span></div>
-<div class="row"><span>Water density ρw</span><span class="val" id="waterRhoVal">887.0 kg/m³</span></div>
-<div class="row"><span>Steam compensation factor</span><span class="val" id="steamCF">1.000</span></div>
-<div class="row"><span>Water compensation factor</span><span class="val" id="waterCF">1.000</span></div>
-<div class="note">Enter only pressure. Temperature is automatically obtained from the saturation steam-table P↔T relation.</div>
-<div class="note" style="margin-top:6px;color:var(--a)">For actual superheated steam, pressure alone cannot determine temperature. This simulator therefore uses a saturated-steam assumption for the automatic temperature lookup.</div>
-</div>
-
-<div class="panel">
-<div class="title">Control Selection</div>
-<button id="b1" class="active">1-ELEMENT</button>
-<button id="b3">3-ELEMENT CASCADE</button>
-<div class="row"><span>Selected mode</span><span class="val" id="mode">1E</span></div>
-<div class="row"><span>Final valve command</span><span class="val" id="finalValve">50.0 %</span></div>
-<div class="note">
-1E: LIC output directly controls the feedwater valve.<br>
-3E: LIC output is <b>A</b>, steam-flow feedforward is <b>B</b>, calculation block generates SLAVE FIC RSP, FIC controls the valve.
-</div>
-</div>
-
-<div class="panel">
-<div class="title">Steam Disturbance</div>
-<button data-steam="1">Normal</button><button data-steam="1.1">+10%</button><button data-steam="1.2">+20%</button><button data-steam="1.4" class="warn">+40%</button><button data-steam="1.6">+60%</button>
-<div class="row"><span>Steam flow</span><span class="val" id="steamv">5.00 TPH</span></div>
-</div>
-
-<div class="panel">
-<div class="title">Manual Flow Entry — Full Load = 10 TPH</div>
-<div class="row"><span>Manual steam flow</span><span class="val" id="manualSteamV">5.00 TPH</span></div>
-<input id="manualSteam" type="range" min="0" max="10" step=".1" value="5">
-<button data-ms="0">0</button><button data-ms="2.5">2.5</button><button data-ms="5">5</button><button data-ms="7.5">7.5</button><button data-ms="10">10 TPH</button>
-<div class="row"><span>Manual feedwater flow</span><span class="val" id="manualWaterV">5.00 TPH</span></div>
-<input id="manualWater" type="range" min="0" max="10" step=".1" value="5">
-<button data-mw="0">0</button><button data-mw="2.5">2.5</button><button data-mw="5">5</button><button data-mw="7.5">7.5</button><button data-mw="10">10 TPH</button>
-<div class="row"><span>Manual flow mode</span><span class="val" id="manualMode">OFF</span></div>
-<button id="manualOff">AUTO / PID</button><button id="manualOn">MANUAL FLOW</button>
-<div class="note">The plant full-load capacity is defined as 10 TPH. In Manual Flow mode you can directly enter steam and feedwater flow in TPH from 0 to 10. In Auto/PID mode the cascade controller calculates feedwater demand.</div>
-</div>
-
-<div class="panel">
-<div class="title">Feedwater Disturbance</div>
-<button data-fw="0">Normal</button><button data-fw="-0.1">-10%</button><button data-fw="-0.2">-20%</button><button data-fw="0.1">+10%</button><button data-fw="0.2">+20%</button>
-<div class="row"><span>Disturbance</span><span class="val" id="fwd">0%</span></div>
-</div>
-
-<div class="panel">
-<div class="title">Generic Process Parameters</div>
-<div class="row"><span>Normal steam flow</span><span class="val">5.00 TPH</span></div>
-<div class="row"><span>Normal feedwater flow</span><span class="val">5.00 TPH</span></div>
-<div class="row"><span>Valve range</span><span class="val">0–100%</span></div>
-<div class="row"><span>Flow range</span><span class="val">0–10 TPH</span></div>
-<div class="row"><span>Full-load capacity</span><span class="val">10.00 TPH</span></div>
-<button id="start" class="active">▶ START</button>
-<button id="stop" class="red">■ STOP</button>
-<button id="reset">↺ RESET</button>
-<div class="row"><span>Simulation</span><span class="val" id="runState">RUNNING</span></div>
-<div class="status ok" id="status">NORMAL</div>
-</div>
-</div>
-
-<div>
-<div class="panel">
-<div class="title">Live Process</div>
-<div class="cards">
-<div class="card"><div class="lab">LEVEL SP</div><div class="big" id="spout">50.0%</div></div>
-<div class="card"><div class="lab">LEVEL PV</div><div class="big" id="pv">50.0%</div></div>
-<div class="card"><div class="lab">LEVEL ERROR</div><div class="big" id="le">0.00%</div></div>
-<div class="card"><div class="lab">STEAM FLOW</div><div class="big" id="steam">5.00 TPH</div></div><div class="card"><div class="lab">COMP. STEAM</div><div class="big" id="compSteam">5.00 TPH</div></div>
-<div class="card"><div class="lab">FEEDWATER FLOW</div><div class="big" id="fw">5.00 TPH</div></div><div class="card"><div class="lab">COMP. WATER</div><div class="big" id="compWater">5.00 TPH</div></div>
-<div class="card"><div class="lab">MASTER LIC OUTPUT A</div><div class="big" id="lic">50.0%</div></div>
-<div class="card"><div class="lab">SLAVE FIC RSP</div><div class="big" id="rsp">50.0%</div></div>
-<div class="card"><div class="lab">SLAVE PID VALVE OUTPUT</div><div class="big" id="slaveValve">50.0%</div></div>
-</div>
-</div>
-
-<div class="panel">
-<div class="title">Correct Cascade Control Signal Path</div>
-<div class="path">
-<div class="box">LT1 + LT2 + LT3<br><b>AVERAGE DRUM LEVEL PV</b></div><div class="arrow">→</div>
-<div class="box">MASTER / LIC PID<br><b>LEVEL CONTROLLER</b></div><div class="arrow">→</div>
-<div class="box">MASTER OUTPUT A<br><b>SLAVE SETPOINT</b></div>
-</div>
-<div style="height:8px"></div>
-<div class="path">
-<div class="box">STEAM FT<br><b>FEEDFORWARD B</b></div><div class="arrow">→</div>
-<div class="box">3E CALCULATION<br><b>RSP = A + B − BIAS</b></div><div class="arrow">→</div>
-<div class="box">SLAVE / FIC PID<br><b>FLOW CONTROLLER</b></div>
-</div>
-<div style="height:8px"></div>
-<div class="path">
-<div class="box">FEEDWATER FT<br><b>INNER LOOP PV</b></div><div class="arrow">→</div>
-<div class="box">FIC ERROR<br><b>RSP − FLOW PV</b></div><div class="arrow">→</div>
-<div class="box">VALVE OUTPUT<br><b>0–100%</b></div>
-</div>
-<div class="note" style="margin-top:9px">
-<b>Important:</b> The Master PID does not directly receive the Slave output as its PV.
-The Master controls the process <b>through</b> the Slave PID: Master output → Slave setpoint → Slave PID → valve → feedwater → drum level → Master feedback.
-In 3E mode, steam-flow feedforward is added to the Master output through the calculation block.
-In 1E mode, Master output directly drives the final valve.
-</div>
-</div>
-
-
-
-<div class="panel">
-<div class="title">Trend</div>
-<canvas id="chart" width="1000" height="300"></canvas>
-<div class="note">Cyan = drum level, dashed = SP, green = steam flow, amber = feedwater flow. Flow traces are normalized to the same chart scale.</div>
-</div>
-
-<div class="panel">
-<div class="title">PID Tuning</div>
-<div class="pidgrid">
-<div class="pid">
-<h3>MASTER / LIC — Level</h3>
-<div class="row"><span>Kp</span><span class="val" id="mkpv">0.45</span></div><input id="mkp" type="range" min="0" max="2" step=".01" value=".45">
-<div class="row"><span>Ki</span><span class="val" id="mkiv">0.035</span></div><input id="mki" type="range" min="0" max=".25" step=".001" value=".035">
-<div class="row"><span>Kd</span><span class="val" id="mkdv">0.00</span></div><input id="mkd" type="range" min="0" max="1" step=".01" value="0">
-<div class="row"><span>P</span><span class="val" id="mp">0.00</span></div><div class="row"><span>I</span><span class="val" id="mi">0.00</span></div><div class="row"><span>D</span><span class="val" id="md">0.00</span></div>
-<div class="row"><span>LIC output A</span><span class="val" id="ma">50.00%</span></div>
-<div class="formula">eL = SP − PV<br>A = Master PID output<br>A becomes the Slave/FIC base setpoint.<br>In 3E: FIC SP = A + steam feedforward − bias.</div>
-</div>
-
-<div class="pid">
-<h3>SLAVE / FIC — Feedwater Flow</h3>
-<div class="row"><span>Kp</span><span class="val" id="skpv">1.20</span></div><input id="skp" type="range" min="0" max="3" step=".01" value="1.2">
-<div class="row"><span>Ki</span><span class="val" id="skiv">0.15</span></div><input id="ski" type="range" min="0" max="1" step=".005" value=".15">
-<div class="row"><span>Kd</span><span class="val" id="skdv">0.00</span></div><input id="skd" type="range" min="0" max=".5" step=".01" value="0">
-<div class="row"><span>P</span><span class="val" id="spterm">0.00</span></div><div class="row"><span>I</span><span class="val" id="siterm">0.00</span></div><div class="row"><span>D</span><span class="val" id="sdterm">0.00</span></div>
-<div class="row"><span>Slave valve output</span><span class="val" id="svout">50.00%</span></div>
-<div class="formula">eF = SLAVE FIC RSP − Feedwater PV<br>Slave PID output = final valve command.<br>Valve 0–100% → 0–10 TPH.</div>
-</div>
-</div>
-</div>
-
-<div class="panel">
-<div class="title">Cascade Relationship — Live</div>
-<div class="cards">
-<div class="card"><div class="lab">MASTER OUTPUT A</div><div class="big" id="liveA">50.00%</div></div>
-<div class="card"><div class="lab">STEAM FF B</div><div class="big" id="liveB">50.00%</div></div>
-<div class="card"><div class="lab">SLAVE SETPOINT C</div><div class="big" id="liveC">50.00%</div></div>
-<div class="card"><div class="lab">SLAVE VALVE</div><div class="big" id="liveV">50.00%</div></div>
-</div>
-<div class="note" style="margin-top:8px"><b>Master → Slave:</b> A sets the inner-loop demand. <b>Slave → Valve:</b> the FIC output moves the final valve. <b>Feedwater flow → Slave:</b> closes the fast inner feedback loop.</div>
-</div>
-
-<div class="panel">
-<div class="title">Calculation Blocks</div>
-<table>
-<tr><th>Calculation</th><th>Live value</th></tr>
-<tr><td>Average LT = (LT1 + LT2 + LT3) / 3</td><td id="cavg">50.00%</td></tr>
-<tr><td>Level error = SP − PV</td><td id="cerr">0.00%</td></tr>
-<tr><td>A = Master / LIC output = Slave base setpoint</td><td id="ca">50.00%</td></tr>
-<tr><td>B = steam feedforward</td><td id="cb">50.00%</td></tr>
-<tr><td>C = 3E Slave/FIC remote setpoint</td><td id="cc">50.00%</td></tr>
-<tr><td>FIC flow error = RSP − PV</td><td id="cfe">0.00%</td></tr>
-<tr><td>Slave valve output</td><td id="cv">50.00%</td></tr>
-<tr><td>Flow imbalance = Feedwater − Steam</td><td id="imb">0.00 TPH</td></tr>
-<tr><td>Steam temperature from steam table</td><td id="calcST">179.9 °C</td></tr>
-<tr><td>Water temperature from steam table</td><td id="calcWT">179.9 °C</td></tr>
-<tr><td>Compensated steam flow</td><td id="calcCS">5.00 TPH</td></tr>
-<tr><td>Compensated feedwater flow</td><td id="calcCW">5.00 TPH</td></tr>
-</table>
-</div>
-</div>
-</div>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boiler drum level control</title><meta name="claude:search" content="Boiler drum level control simulator comparing 1-element and 3-element cascade control. Change setpoint, steam load, feedwater disturbance, PID tuning and pressure compensation, and watch the drum diagram and trend respond. Styled like an industrial HMI control screen."><style>
+:root{color-scheme:light dark;--bg:#dcdcd9;--p:#ececea;--t:#1c1c1c;--m:#555;--l:#9a9a96}
+@media(prefers-color-scheme:dark){:root{--bg:#242524;--p:#303130;--t:#e8e8e4;--m:#b0b0aa;--l:#666}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.4 "IBM Plex Sans","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,main{max-width:1100px;margin:auto;padding:10px}header{border-bottom:2px solid var(--t);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}h2,h3{font-size:14px;margin:0 0 8px}small,p{color:var(--m);font-weight:400}
+main,.g{display:grid;gap:10px}.g{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+section,details,.fp{background:var(--p);border:1px solid var(--l);padding:10px;min-width:0}.f{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.r{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--l);padding:4px 0}.fp .r{flex-direction:column;gap:0}.fp b{font-size:18px}
+.k{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}button{min-height:44px;padding:0 12px;font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:2px}
+button.active{background:var(--t);color:var(--p)}input{width:100%;min-height:32px;accent-color:#6b6b6b}summary{min-height:32px;font-weight:600}
+svg{width:100%}svg text{fill:var(--t);font-size:11px;text-anchor:middle}svg .v{font-size:13px;font-weight:700}
+.pipe{fill:none;stroke:var(--m);stroke-width:5}.sig{stroke:var(--m);stroke-dasharray:4 3}.ol{stroke:var(--t);stroke-width:2}.vs{fill:var(--p)}.wa{fill:#7f9ab5}.in{fill:var(--p);stroke:var(--t)}
+canvas{width:100%;height:260px;background:#fafaf8;border:1px solid var(--l)}.status{font-weight:700}.bad{background:#c62828;color:#fff;padding:2px 8px}</style></head><body>
+<header><div><h1>Boiler drum level control, 10 TPH</h1><small>A project by Karan Mulik, Mechanical Engineer</small></div>
+<div class="k"><span class="status" id="status">NORMAL</span><b id="runState">RUNNING</b><button id="start" class="active">Start</button><button id="stop">Stop</button><button id="reset">Reset</button></div></header>
+<main><div class="g"><section><svg viewBox="0 0 400 260" role="img" aria-label="Boiler drum with feedwater and steam lines">
+<defs><clipPath id="c"><rect x="110" y="80" width="190" height="90" rx="45"/></clipPath></defs>
+<path class="pipe" d="M205 80V35H390M0 220H130V150"/>
+<rect x="110" y="80" width="190" height="90" rx="45" class="vs"/>
+<rect id="mw" x="110" y="125" width="190" height="45" class="wa" clip-path="url(#c)"/>
+<rect x="110" y="80" width="190" height="90" rx="45" fill="none" class="ol"/>
+<path class="ol vs" d="M58 208L82 232V208L58 232Z"/><path class="sig" d="M70 220V191"/>
+<circle cx="70" cy="174" r="17" class="in"/><text x="70" y="178">FIC</text><circle cx="30" cy="220" r="17" class="in"/><text x="30" y="224">FT</text><text x="30" y="252" class="v" id="mfw"></text><circle cx="350" cy="35" r="17" class="in"/><text x="350" y="39">FT</text><text x="350" y="67" class="v" id="mst"></text><circle cx="340" cy="125" r="17" class="in"/><text x="340" y="129">LT</text><text x="340" y="157" class="v" id="mlv"></text>
+<path class="sig" d="M300 125H323"/>
+<text x="95" y="250" class="v" id="mvl"></text><text x="205" y="188">STEAM DRUM</text>
+<text x="330" y="16">Steam out</text><text x="190" y="213">Feedwater in</text></svg></section><div class="f"><div class="fp"><h3>LIC-101 <small>Drum level</small></h3><div class="r"><span>PV</span><b id="pv"></b></div><div class="r"><span>SP</span><b id="spout"></b></div><div class="r"><span>Output</span><b id="lic"></b></div><div class="r"><span>Error</span><b id="le"></b></div></div><div class="fp"><h3>FIC-101 <small>Feedwater flow</small></h3><div class="r"><span>PV</span><b id="fw"></b></div><div class="r"><span>Remote SP</span><b id="rsp"></b></div><div class="r"><span>PID output</span><b id="slaveValve"></b></div><div class="r"><span>Valve command</span><b id="finalValve"></b></div></div></div></div>
+<section><h2>Trend</h2><canvas id="chart" width="1000" height="300"></canvas><small>Blue: drum level. Dashed: setpoint. Grey: steam flow. Brown: feedwater flow.</small></section>
+<div class="g"><section><h2>Control mode</h2><div class="k"><button id="b1" class="active">1-element</button><button id="b3">3-element cascade</button></div><div class="r"><span>Active mode</span><b id="mode">1E</b></div></section><section><h2>Level setpoint</h2><div class="r"><span>Setpoint</span><b id="spv">50.0 %</b></div><input id="sp" aria-label="Setpoint" type="range" min="30" max="70" step="0.5" value="50"><div class="k"><button data-sp="40">40%</button><button data-sp="45">45%</button><button data-sp="50">50%</button><button data-sp="55">55%</button><button data-sp="60">60%</button></div></section><section><h2>Steam load change</h2><div class="k"><button data-steam="1">Normal</button><button data-steam="1.1">+10%</button><button data-steam="1.2">+20%</button><button data-steam="1.4">+40%</button><button data-steam="1.6">+60%</button></div><div class="r"><span>Steam flow</span><b id="steamv"></b></div></section><section><h2>Feedwater disturbance</h2><div class="k"><button data-fw="0">Normal</button><button data-fw="-0.1">-10%</button><button data-fw="-0.2">-20%</button><button data-fw="0.1">+10%</button><button data-fw="0.2">+20%</button></div><div class="r"><span>Applied</span><b id="fwd">0%</b></div></section></div><div class="g"><details><summary>PID tuning</summary><h3>LIC-101</h3><div class="r"><span>Kp</span><b id="mkpv">0.45</b></div><input id="mkp" aria-label="Kp" type="range" min="0" max="2" step="0.01" value="0.45"><div class="r"><span>Ki</span><b id="mkiv">0.035</b></div><input id="mki" aria-label="Ki" type="range" min="0" max="0.25" step="0.001" value="0.035"><div class="r"><span>Kd</span><b id="mkdv">0.00</b></div><input id="mkd" aria-label="Kd" type="range" min="0" max="1" step="0.01" value="0"><div class="r"><span>P term</span><b id="mp"></b></div><div class="r"><span>I term</span><b id="mi"></b></div><div class="r"><span>D term</span><b id="md"></b></div><div class="r"><span>Output</span><b id="ma"></b></div><h3>FIC-101</h3><div class="r"><span>Kp</span><b id="skpv">1.20</b></div><input id="skp" aria-label="Kp" type="range" min="0" max="3" step="0.01" value="1.2"><div class="r"><span>Ki</span><b id="skiv">0.15</b></div><input id="ski" aria-label="Ki" type="range" min="0" max="1" step="0.005" value="0.15"><div class="r"><span>Kd</span><b id="skdv">0.00</b></div><input id="skd" aria-label="Kd" type="range" min="0" max="0.5" step="0.01" value="0"><div class="r"><span>P term</span><b id="spterm"></b></div><div class="r"><span>I term</span><b id="siterm"></b></div><div class="r"><span>D term</span><b id="sdterm"></b></div><div class="r"><span>Output</span><b id="svout"></b></div></details><details><summary>Manual flow</summary><div class="k"><button id="manualOff">Auto</button><button id="manualOn">Manual flow</button></div><div class="r"><span>Manual mode</span><b id="manualMode">OFF</b></div><div class="r"><span>Steam flow</span><b id="manualSteamV">5.00 TPH</b></div><input id="manualSteam" aria-label="Steam flow" type="range" min="0" max="10" step="0.1" value="5"><div class="k"><button data-ms="0">0</button><button data-ms="2.5">2.5</button><button data-ms="5">5</button><button data-ms="7.5">7.5</button><button data-ms="10">10</button></div><div class="r"><span>Feedwater flow</span><b id="manualWaterV">5.00 TPH</b></div><input id="manualWater" aria-label="Feedwater flow" type="range" min="0" max="10" step="0.1" value="5"><div class="k"><button data-mw="0">0</button><button data-mw="2.5">2.5</button><button data-mw="5">5</button><button data-mw="7.5">7.5</button><button data-mw="10">10</button></div></details><details><summary>Pressure compensation</summary><div class="r"><span>Steam pressure (bar abs)</span><b id="steamPVal"></b></div><input id="steamP" aria-label="Steam pressure (bar abs)" type="range" min="0.1" max="100" step="0.1" value="10"><div class="r"><span>Saturation temperature</span><b id="steamTVal"></b></div><div class="r"><span>Steam density</span><b id="steamRhoVal"></b></div><div class="r"><span>Correction factor</span><b id="steamCF"></b></div><div class="r"><span>Feedwater pressure (bar abs)</span><b id="waterPVal"></b></div><input id="waterP" aria-label="Feedwater pressure (bar abs)" type="range" min="0.1" max="100" step="0.1" value="10"><div class="r"><span>Saturation temperature</span><b id="waterTVal"></b></div><div class="r"><span>Water density</span><b id="waterRhoVal"></b></div><div class="r"><span>Correction factor</span><b id="waterCF"></b></div><p>Saturated conditions are assumed.</p></details><details><summary>Calculations</summary><div class="r"><span>Average of three level transmitters</span><b id="cavg"></b></div><div class="r"><span>Level error, SP − PV</span><b id="cerr"></b></div><div class="r"><span>A, LIC output</span><b id="ca"></b></div><div class="r"><span>B, steam feedforward</span><b id="cb"></b></div><div class="r"><span>C, A + B − 50</span><b id="cc"></b></div><div class="r"><span>Flow error, RSP − PV</span><b id="cfe"></b></div><div class="r"><span>Valve output</span><b id="cv"></b></div><div class="r"><span>Feedwater − steam</span><b id="imb"></b></div><div class="r"><span>Steam temperature</span><b id="calcST"></b></div><div class="r"><span>Water temperature</span><b id="calcWT"></b></div><div class="r"><span>Compensated steam flow</span><b id="calcCS"></b></div><div class="r"><span>Compensated feedwater flow</span><b id="calcCW"></b></div><div class="r"><span>Live A</span><b id="liveA"></b></div><div class="r"><span>Live B</span><b id="liveB"></b></div><div class="r"><span>Live C</span><b id="liveC"></b></div><div class="r"><span>FIC valve</span><b id="liveV"></b></div><div class="r"><span>Steam flow</span><b id="steam"></b></div><div class="r"><span>Corrected steam</span><b id="compSteam"></b></div><div class="r"><span>Corrected feedwater</span><b id="compWater"></b></div></details></div></main>
 <script>
 (()=>{
 const $=id=>document.getElementById(id),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -366,59 +168,14 @@ draw();
 }
 function draw(){
 const c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
-x.strokeStyle='#263542';for(let v=0;v<=100;v+=20){let y=h-20-v*(h-40)/100;x.beginPath();x.moveTo(42,y);x.lineTo(w-10,y);x.stroke()}
+x.strokeStyle='#d5d5d2';for(let v=0;v<=100;v+=20){let y=h-20-v*(h-40)/100;x.beginPath();x.moveTo(42,y);x.lineTo(w-10,y);x.stroke()}
 if(hist.length<2)return;const n=hist.length,X=i=>42+i/(n-1)*(w-52),Y=v=>h-20-v*(h-40)/100;
 function line(key,color){x.strokeStyle=color;x.lineWidth=2;x.beginPath();hist.forEach((q,i)=>i?x.lineTo(X(i),Y(q[key])):x.moveTo(X(i),Y(q[key])));x.stroke()}
-line('pv','#49d6e8');line('s','#3ddc97');line('w','#ffb020');
-x.strokeStyle='#dbe6ef';x.setLineDash([6,4]);x.beginPath();x.moveTo(42,Y(SP));x.lineTo(w-10,Y(SP));x.stroke();x.setLineDash([]);
+line('pv','#1f4e8c');line('s','#6b6b6b');line('w','#a0641e');
+x.strokeStyle='#111';x.setLineDash([6,4]);x.beginPath();x.moveTo(42,Y(SP));x.lineTo(w-10,Y(SP));x.stroke();x.setLineDash([]);
 }
 updateCompensation();setInterval(step,100);
 })();
-</script>
-<script>setInterval(()=>{const v=parseFloat(document.getElementById('cavg').textContent);if(!isNaN(v)){document.getElementById('heroW').style.height=v+'%';document.getElementById('heroL').textContent=v.toFixed(1)+'%'}},200)</script>
-<style>
-#recBtn{position:fixed;right:10px;bottom:10px;z-index:30;background:#4fd8ff;color:#06121d;font-weight:700}
-#rec{display:none}
-body.rec{padding:10px}body.rec .app>:not(.hero):not(#rec):not(#tabs):not(#tabview):not(.sub){display:none}
-body.rec .app>.sub{margin-bottom:10px}
-body.rec .hero{padding:0 0 8px;margin-bottom:10px;flex-wrap:nowrap}body.rec .hero h1{font-size:24px}body.rec .drum{height:96px;flex:none;width:240px}
-body.rec #rec{display:grid;grid-template-columns:300px minmax(0,1fr);gap:10px}
-#rec .panel{margin:0 0 8px;padding:10px}#rec canvas{height:calc(100dvh - 290px);min-height:240px}
-#rec button{min-height:44px;touch-action:manipulation}
-.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin:8px 0}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stats div{background:var(--p2);border-radius:8px;padding:8px;font-size:12px}.stats b{display:block;font-size:20px}
-</style>
-<button id="recBtn">Full view</button>
-<script>
-(()=>{const q=s=>document.querySelector(s),app=q('.app'),btn=q('#recBtn');
-const rec=document.createElement('div');rec.id='rec';rec.innerHTML='<div></div><div></div>';app.appendChild(rec);
-const [left,right]=rec.children;
-const picks=[[q('#b1').closest('.panel'),left],[q('[data-steam]').closest('.panel'),left],[q('#sp').closest('.panel'),left],[q('#chart'),right]];
-const marks=picks.map(([el])=>{const m=document.createComment('');el.before(m);return m});
-right.insertAdjacentHTML('beforeend','<div class="key"><span style="color:#49d6e8">━ Drum level</span><span>┅ Setpoint</span><span style="color:#3ddc97">━ Steam flow</span><span style="color:#ffb020">━ Feedwater flow</span></div><div class="stats"><div>Steam flow<b data-from="steam"></b></div><div>Feedwater flow<b data-from="fw"></b></div><div>Valve opening<b data-from="finalValve"></b></div><div>Status<b data-from="status"></b></div></div>');
-const set=on=>{document.body.classList.toggle('rec',on);picks.forEach(([el,to],i)=>{if(on)to===right?to.prepend(el):to.appendChild(el);else marks[i].after(el)});btn.textContent=on?'Full view':'iPad view';scrollTo(0,0)};
-btn.onclick=()=>set(!document.body.classList.contains('rec'));set(true);
-setInterval(()=>rec.querySelectorAll('[data-from]').forEach(e=>e.textContent=document.getElementById(e.dataset.from).textContent),200)})();
-</script>
-<style>
-#tabs{display:none}body.rec #tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}#tabs button{min-height:44px}
-#tabview{display:none}body.rec.tabbed #rec{display:none}body.rec.tabbed #tabview{display:block}
-#tabview canvas{height:300px}
-</style>
-<script>
-(()=>{const app=document.querySelector('.app'),rec=document.getElementById('rec'),btn=document.getElementById('recBtn');
-const bar=document.createElement('nav'),view=document.createElement('div');bar.id='tabs';view.id='tabview';rec.before(bar);app.appendChild(view);
-const list=[...app.querySelectorAll('.panel')].filter(e=>!e.closest('#rec')&&!e.parentElement.closest('.panel'));
-const marks=list.map(e=>{const m=document.createComment('');e.before(m);return m});
-const tabs=['Live',...list.map((e,i)=>{const t=e.querySelector('.title,h3,h2');return t?t.textContent.trim():'Section '+(i+1)})];
-let cur=0;
-function show(n){cur=n;const on=document.body.classList.contains('rec');
-list.forEach((e,i)=>{if(on&&i===n-1)view.appendChild(e);else marks[i].after(e)});
-document.body.classList.toggle('tabbed',on&&n>0);
-[...bar.children].forEach((b,i)=>b.classList.toggle('active',i===n));scrollTo(0,0)}
-tabs.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>show(i);bar.appendChild(b)});
-btn.addEventListener('click',()=>show(cur));show(0);
-console.log(tabs)})();
-</script>
-</body>
-</html>
+</script><script>setInterval(()=>{const g=i=>document.getElementById(i).textContent,s=(i,v)=>document.getElementById(i).textContent=v;
+const l=parseFloat(g('cavg'))||50,m=document.getElementById('mw');m.setAttribute('y',170-l*.9);m.setAttribute('height',l*.9);
+s('mlv',l.toFixed(1)+'%');s('mfw',g('fw'));s('mst',g('steam'));s('mvl','Valve '+g('finalValve'))},200);</script></body></html>
